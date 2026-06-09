@@ -1,8 +1,12 @@
 import 'package:flutter/material.dart';
 import '../models/index.dart';
 
+/// Tela de detalhes de uma tarefa selecionada.
 class TarefaDetalheScreen extends StatelessWidget {
+  /// Nome usado para abrir esta tela pelas rotas do MaterialApp.
   static const routeName = '/tarefa_detalhe';
+
+  /// Tarefa recebida da tela anterior para exibir seus detalhes.
   final Tarefa tarefa;
 
   const TarefaDetalheScreen({super.key, required this.tarefa});

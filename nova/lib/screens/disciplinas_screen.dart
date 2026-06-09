@@ -4,6 +4,7 @@ import '../services/index.dart';
 import '../widgets/index.dart';
 import '../utils/index.dart';
 
+/// Tela responsavel por listar, criar e remover disciplinas.
 class DisciplinasScreen extends StatefulWidget {
   const DisciplinasScreen({super.key});
 
@@ -11,11 +12,14 @@ class DisciplinasScreen extends StatefulWidget {
   State<DisciplinasScreen> createState() => _DisciplinasScreenState();
 }
 
+/// Controla o texto digitado e atualiza a lista de disciplinas.
 class _DisciplinasScreenState extends State<DisciplinasScreen> {
+  // Guarda temporariamente o nome digitado no dialog de nova disciplina.
   final _controller = TextEditingController();
 
   @override
   Widget build(BuildContext context) {
+    // Usa a instancia unica para ler e salvar disciplinas.
     final service = StorageService.instance;
     return Padding(
       padding: const EdgeInsets.all(AppSpacing.md),
@@ -31,6 +35,7 @@ class _DisciplinasScreenState extends State<DisciplinasScreen> {
     );
   }
 
+  /// Monta a lista visual de disciplinas cadastradas.
   Widget _buildList(List<Disciplina> disciplinas) {
     if (disciplinas.isEmpty) {
       return const Center(child: Text('Nenhuma disciplina cadastrada.'));
@@ -39,13 +44,16 @@ class _DisciplinasScreenState extends State<DisciplinasScreen> {
       itemCount: disciplinas.length,
       itemBuilder: (context, index) {
         final disciplina = disciplinas[index];
+        final taskCount = StorageService.instance.tarefas.where((t) => t.disciplinaId == disciplina.id).length;
+
         return Card(
           margin: const EdgeInsets.only(bottom: AppSpacing.sm),
           child: ListTile(
             title: Text(disciplina.nome),
+            subtitle: Text('$taskCount tarefa(s) cadastrada(s)'),
             trailing: IconButton(
               icon: const Icon(Icons.delete),
-              onPressed: () => _deleteDisciplina(disciplina.id),
+              onPressed: () => _confirmDeleteDisciplina(disciplina),
             ),
           ),
         );
@@ -53,6 +61,7 @@ class _DisciplinasScreenState extends State<DisciplinasScreen> {
     );
   }
 
+  /// Abre o formulario simples para cadastrar uma nova disciplina.
   void _showAddDialog() {
     _controller.clear();
     showDialog(
@@ -73,6 +82,7 @@ class _DisciplinasScreenState extends State<DisciplinasScreen> {
     );
   }
 
+  /// Valida o texto digitado, cria a disciplina e salva no armazenamento.
   void _addDisciplina() {
     final name = _controller.text.trim();
     if (name.isEmpty) return;
@@ -83,6 +93,40 @@ class _DisciplinasScreenState extends State<DisciplinasScreen> {
     Navigator.pop(context);
   }
 
+  /// Pergunta se o usuario realmente quer excluir a disciplina.
+  Future<void> _confirmDeleteDisciplina(Disciplina disciplina) async {
+    final service = StorageService.instance;
+    final linkedTasks = service.tarefas.where((t) => t.disciplinaId == disciplina.id).length;
+    final message = linkedTasks == 0
+        ? 'Deseja mesmo excluir esta disciplina?'
+        : 'Deseja mesmo excluir esta disciplina? $linkedTasks tarefa(s) ligadas a ela tambem serao excluidas.';
+
+    final shouldDelete = await showDialog<bool>(
+      context: context,
+      builder: (context) {
+        return AlertDialog(
+          title: const Text('Excluir disciplina'),
+          content: Text(message),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancelar')),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.warning,
+                foregroundColor: AppColors.white,
+              ),
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Excluir'),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (!mounted || shouldDelete != true) return;
+    _deleteDisciplina(disciplina.id);
+  }
+
+  /// Remove a disciplina e tambem apaga as tarefas ligadas a ela.
   void _deleteDisciplina(String id) {
     final service = StorageService.instance;
     service.disciplinas.removeWhere((d) => d.id == id);
@@ -90,5 +134,11 @@ class _DisciplinasScreenState extends State<DisciplinasScreen> {
     service.saveDisciplinas();
     service.saveTarefas();
     setState(() {});
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
   }
 }
